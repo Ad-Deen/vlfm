@@ -102,7 +102,24 @@ class BaseObjectNavPolicy(BasePolicy):
         if self._compute_frontiers:
             self._obstacle_map.reset()
         self._did_reset = True
+    '''===================== The Edited Parts =========================='''
+    def _show_live_rgb(self) -> None:
+        if os.environ.get("VLFM_LIVE_RGB", "1") != "1":
+            print("VLFM_LIVE_RGB is not set to 1, skipping live RGB display.")
+            return
+        rgb = self._policy_info.get("annotated_rgb")
+        if rgb is None and "object_map_rgbd" in self._observations_cache:
+            rgb = self._observations_cache["object_map_rgbd"][0][0]
+        if rgb is None:
+            print("No RGB image available to display.")
+            return
 
+        bgr = cv2.cvtColor(np.asarray(rgb, dtype=np.uint8), cv2.COLOR_RGB2BGR)
+        hud = f"Step: {self._num_steps} | Target: {self._target_object}"
+        cv2.putText(bgr, hud, (10, 24), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 255, 0), 2)
+        cv2.imshow("VLFM Live RGB", bgr)
+        cv2.waitKey(1)
+    '''==============================================================================='''
     def act(
         self,
         observations: Dict,
@@ -142,6 +159,9 @@ class BaseObjectNavPolicy(BasePolicy):
             action_numpy = action_numpy[0]
         print(f"Step: {self._num_steps} | Mode: {mode} | Action: {action_numpy}")
         self._policy_info.update(self._get_policy_info(detections[0]))
+        # =======Edited Prt==========================
+        self._show_live_rgb()
+        # ================================================
         self._num_steps += 1
 
         self._observations_cache = {}

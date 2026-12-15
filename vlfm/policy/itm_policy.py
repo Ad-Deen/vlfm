@@ -188,6 +188,8 @@ class BaseITMPolicy(BaseObjectNavPolicy):
 
         return policy_info
 
+	# _show_live_canvases(annotated_rgb, value_map_rgb, target_object, frontier_count, goal_xy))
+
     def _update_value_map(self) -> None:
         all_rgb = [i[0] for i in self._observations_cache["value_map_rgbd"]]
         cosines = [

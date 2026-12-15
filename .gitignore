@@ -186,3 +186,21 @@ habitat-lab/
 GroundingDINO/
 __pycache__/
 *.pyc
+
+# Local datasets and simulation assets
+/data/
+/outputs/
+/tb/
+/yolov7/
+
+# Model weights and checkpoints
+*.pth
+*.pt
+*.ckpt
+*.engine
+
+# Local experiment artifacts
+
+# Large runtime profiling artifacts
+vlfm_runtime_trace.json
+traced_model.pt
