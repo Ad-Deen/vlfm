@@ -39,3 +39,4 @@ sleep 6
 
 echo "Started PIDs -> GD:$PID_GD BLIP:$PID_BLIP SAM:$PID_SAM YOLO:$PID_YOLO"
 echo "Stop all with: kill $PID_GD $PID_BLIP $PID_SAM $PID_YOLO"
+echo "To check the status - tail -n 20 logs/vlm_servers/*.log"

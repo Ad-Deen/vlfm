@@ -36,6 +36,14 @@ from habitat_baselines.utils.info_dict import (
 )
 from omegaconf import OmegaConf
 
+import json
+from pathlib import Path
+
+import habitat_baselines.rl.ppo.ppo_trainer as ppo_trainer_module
+
+from vlfm.utils.fixed_episode_factory import (
+    construct_envs as construct_fixed_envs,
+)
 
 def extract_scalars_from_info(info: Dict[str, Any]) -> Dict[str, float]:
     info_filtered = {k: v for k, v in info.items() if not isinstance(v, list)}
@@ -98,16 +106,91 @@ class VLFMTrainer(PPOTrainer):
 
         self._init_envs(config, is_eval=True)
 
+        # --------------------------------------------------
+        # Fixed episode evaluation setup
+        # --------------------------------------------------
+
+        manifest_path = Path("vlfm_seed_episode_manifest.json")
+
+        if not manifest_path.exists():
+            raise FileNotFoundError(
+                f"Fixed episode manifest not found: {manifest_path}"
+            )
+
+        with manifest_path.open("r", encoding="utf-8") as f:
+            manifest = json.load(f)
+
+        target_seed = 42
+
+        seed_runs = [
+            result
+            for result in manifest["results"]
+            if int(result["seed"]) == target_seed
+        ]
+
+        if not seed_runs:
+            raise RuntimeError(
+                f"No episode manifest available for seed {target_seed}"
+            )
+
+        fixed_episodes = seed_runs[0]["episodes"]
+
+        if len(fixed_episodes) != 4:
+            raise RuntimeError(
+                f"Expected 4 fixed episodes, found {len(fixed_episodes)}"
+            )
+
+        if self.envs.num_envs != 1:
+            raise RuntimeError(
+                "Initial fixed-episode implementation requires "
+                "num_environments=1"
+            )
+
+        fixed_episode_index = 1
+
+
+        def reset_worker_to_record(record):
+
+            selection = self.envs.call_at(
+                0,
+                "select_episode",
+                {
+                    "scene_id": record["scene_id"],
+                    "episode_id": record["episode_id"],
+                },
+            )
+
+            print("[VLFM FIXED EPISODE]", selection)
+
+            reset_observations = self.envs.reset_at(0)
+
+            actual = self.envs.current_episodes()[0]
+
+            assert str(actual.scene_id) == str(record["scene_id"])
+            assert str(actual.episode_id) == str(record["episode_id"])
+
+            return reset_observations[0]
+
+
+        print(
+            f"[VLFM] Fixed evaluation set contains "
+            f"{len(fixed_episodes)} episodes."
+        )
+###############################################################################
         self._agent = self._create_agent(None)
         action_shape, discrete_actions = get_action_space_info(self._agent.policy_action_space)
 
         if self._agent.actor_critic.should_load_agent_state:
             self._agent.load_state_dict(ckpt_dict)
 
-        observations = self.envs.reset()
-        batch = batch_obs(observations, device=self.device)
-        batch = apply_obs_transforms_batch(batch, self.obs_transforms)  # type: ignore
+        observations = [
+            reset_worker_to_record(fixed_episodes[0])
+        ]
 
+        batch = batch_obs(observations, device=self.device)
+        batch = apply_obs_transforms_batch(
+            batch, self.obs_transforms
+        )
         current_episode_reward = torch.zeros(self.envs.num_envs, 1, device="cpu")
 
         test_recurrent_hidden_states = torch.zeros(
@@ -136,22 +219,32 @@ class VLFMTrainer(PPOTrainer):
         if len(self.config.habitat_baselines.eval.video_option) > 0:
             os.makedirs(self.config.habitat_baselines.video_dir, exist_ok=True)
 
-        number_of_eval_episodes = self.config.habitat_baselines.test_episode_count
-        evals_per_ep = self.config.habitat_baselines.eval.evals_per_ep
-        if number_of_eval_episodes == -1:
-            number_of_eval_episodes = sum(self.envs.number_of_episodes)
-        else:
-            total_num_eps = sum(self.envs.number_of_episodes)
-            # if total_num_eps is negative, it means the number of evaluation episodes is unknown
-            if total_num_eps < number_of_eval_episodes and total_num_eps > 1:
-                logger.warn(
-                    f"Config specified {number_of_eval_episodes} eval episodes, dataset only has {{total_num_eps}}."
-                )
-                logger.warn(f"Evaluating with {total_num_eps} instead.")
-                number_of_eval_episodes = total_num_eps
-            else:
-                assert evals_per_ep == 1
-        assert number_of_eval_episodes > 0, "You must specify a number of evaluation episodes with test_episode_count"
+        # number_of_eval_episodes = len(fixed_episodes)
+        # evals_per_ep = 1
+
+        # assert number_of_eval_episodes > 0
+
+        # if number_of_eval_episodes == -1:
+        #     number_of_eval_episodes = sum(self.envs.number_of_episodes)
+        # else:
+        #     total_num_eps = sum(self.envs.number_of_episodes)
+        #     # if total_num_eps is negative, it means the number of evaluation episodes is unknown
+        #     if total_num_eps < number_of_eval_episodes and total_num_eps > 1:
+        #         logger.warn(
+        #             f"Config specified {number_of_eval_episodes} eval episodes, dataset only has {{total_num_eps}}."
+        #         )
+        #         logger.warn(f"Evaluating with {total_num_eps} instead.")
+        #         number_of_eval_episodes = total_num_eps
+        #     else:
+        #         assert evals_per_ep == 1
+
+        number_of_eval_episodes = len(fixed_episodes)
+
+        evals_per_ep = 1
+
+        assert number_of_eval_episodes > 0
+                
+    
 
         pbar = tqdm.tqdm(total=number_of_eval_episodes * evals_per_ep)
         self._agent.eval()
@@ -208,9 +301,28 @@ class VLFMTrainer(PPOTrainer):
             else:
                 step_data = [a.item() for a in action_data.env_actions.cpu()]
 
-            outputs = self.envs.step(step_data)
+            
+                outputs = self.envs.step(step_data)
 
-            observations, rewards_l, dones, infos = [list(x) for x in zip(*outputs)]
+                # Unpack worker results BEFORE accessing dones.
+                observations, rewards_l, dones, infos = [
+                    list(x) for x in zip(*outputs)
+                ]
+
+                # Diagnostics: automatic reset is disabled, so the
+                # completed episode should still be active in the worker.
+                if dones[0]:
+                    print("\n[TERMINAL EPISODE]")
+                    print(
+                        "Completed:",
+                        current_episodes_info[0].episode_id
+                    )
+
+                    print(
+                        "[BEFORE MANUAL RESET]",
+                        self.envs.current_episodes()[0].episode_id
+                    )
+
             policy_infos = self._agent.actor_critic.get_extra(action_data, infos, dones)
             for i in range(len(policy_infos)):
                 infos[i].update(policy_infos[i])
@@ -228,22 +340,30 @@ class VLFMTrainer(PPOTrainer):
 
             rewards = torch.tensor(rewards_l, dtype=torch.float, device="cpu").unsqueeze(1)
             current_episode_reward += rewards
-            next_episodes_info = self.envs.current_episodes()
+#################################################################################
+            # next_episodes_info = self.envs.current_episodes()
+            envs_to_pause = []
+            # n_envs = self.envs.num_envs
+            # for i in range(n_envs):
+            #     if (
+            #         ep_eval_count[
+            #             (
+            #                 next_episodes_info[i].scene_id,
+            #                 next_episodes_info[i].episode_id,
+            #             )
+            #         ]
+            #         == evals_per_ep
+            #     ):
+            #         envs_to_pause.append(i)
+            #     elif int(next_episodes_info[i].episode_id) == 123123123:
+            #         envs_to_pause.append(i)
+            # Fixed episode mode owns the sequence.
+            # Do not pause based on Habitat's iterator state.
             envs_to_pause = []
             n_envs = self.envs.num_envs
+
             for i in range(n_envs):
-                if (
-                    ep_eval_count[
-                        (
-                            next_episodes_info[i].scene_id,
-                            next_episodes_info[i].episode_id,
-                        )
-                    ]
-                    == evals_per_ep
-                ):
-                    envs_to_pause.append(i)
-                elif int(next_episodes_info[i].episode_id) == 123123123:
-                    envs_to_pause.append(i)
+#############################################################################
 
                 if len(self.config.habitat_baselines.eval.video_option) > 0:
                     hab_vis.collect_data(batch, infos, action_data.policy_info)
@@ -304,6 +424,44 @@ class VLFMTrainer(PPOTrainer):
                             current_episodes_info[i].episode_id,
                         )
 
+            # --------------------------------------------------
+            # Fixed episode advancement
+            # --------------------------------------------------
+
+            if dones[0]:
+
+                if fixed_episode_index < len(fixed_episodes):
+
+                    next_record = fixed_episodes[fixed_episode_index]
+
+                    print(
+                        f"\n[VLFM] Loading fixed episode "
+                        f"{fixed_episode_index + 1}/"
+                        f"{len(fixed_episodes)}"
+                    )
+
+                    # Assign next episode inside the worker.
+                    observations[0] = reset_worker_to_record(next_record)
+
+                    fixed_episode_index += 1
+
+                    # Convert new initial observation to policy batch.
+                    batch = batch_obs(
+                        observations,
+                        device=self.device,
+                    )
+
+                    batch = apply_obs_transforms_batch(
+                        batch,
+                        self.obs_transforms,
+                    )
+
+                    # Reset previous action for the new episode.
+                    prev_actions[0].zero_()
+
+                else:
+                    print("\n[VLFM] Fixed evaluation sequence completed.")
+
             not_done_masks = not_done_masks.to(device=self.device)
             (
                 self.envs,
@@ -355,3 +513,34 @@ class VLFMTrainer(PPOTrainer):
             writer.add_scalar(f"eval_metrics/{k}", v, step_id)
 
         self.envs.close()
+    #####################################################################
+    def _init_envs(self, config=None, is_eval: bool = False):
+
+        # Preserve original behavior for training.
+        if not is_eval:
+            return super()._init_envs(
+                config=config,
+                is_eval=False,
+            )
+
+        if config is None:
+            config = self.config
+
+        print("[VLFM] Creating fixed-evaluation VectorEnv")
+
+        self.envs = construct_fixed_envs(
+            config,
+            workers_ignore_signals=getattr(
+                ppo_trainer_module,
+                "is_slurm_batch_job",
+                lambda: False,
+            )(),
+            enforce_scenes_greater_eq_environments=True,
+        )
+
+        self._env_spec = ppo_trainer_module.EnvironmentSpec(
+            observation_space=self.envs.observation_spaces[0],
+            action_space=self.envs.action_spaces[0],
+            orig_action_space=self.envs.orig_action_spaces[0],
+        )
+        ############################################################################
