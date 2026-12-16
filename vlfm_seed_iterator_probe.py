@@ -51,7 +51,8 @@ CONFIG_PATH = "config/experiments/vlfm_objectnav_hm3d.yaml"
 DATASET_SPLIT_OVERRIDE: Optional[str] = None
 
 # Repeat a seed (42 appears twice) to check that it produces the same manifest.
-SEEDS = [42, 43, 42]
+# SEEDS = [40, 41, 42, 43, 44, 45, 42, 46, 47, 48, 49]
+SEEDS = list(range(1, 21))
 
 # -1 means use the iterator option from the YAML (normally all episodes).
 # Set to 4 to sample a dedicated 4-episode subset for each seed.

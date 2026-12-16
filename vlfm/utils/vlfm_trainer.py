@@ -120,7 +120,7 @@ class VLFMTrainer(PPOTrainer):
         with manifest_path.open("r", encoding="utf-8") as f:
             manifest = json.load(f)
 
-        target_seed = 42
+        target_seed = 16        #42
 
         seed_runs = [
             result
@@ -381,7 +381,14 @@ class VLFMTrainer(PPOTrainer):
                     ep_eval_count[k] += 1
                     # use scene_id + episode_id as unique id for storing stats
                     stats_episodes[(k, ep_eval_count[k])] = episode_stats
-
+                ############# Stat Diagnosis ################################
+                    print(
+                        f"[EPISODE METRICS] "
+                        f"scene={k[0]} "
+                        f"episode={k[1]} "
+                        f"metrics={episode_stats}"
+                    )
+                ############################################################
                     if episode_stats["success"] == 1:
                         num_successes += 1
                     num_total += 1
