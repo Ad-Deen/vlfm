@@ -1,0 +1,3 @@
+run,frontier_decisions,mean_candidates_per_decision,mean_selected_distance_xy,mean_excess_over_nearest_xy,median_excess_over_nearest_xy,selected_nearest_percent,selection_reason_counts
+Language-guided,478,5.891213389121339,2.7910295354260186,0.9199344228333123,0.289242749834435,39.9581589958159,"{""highest_ranked_noncyclic"": 49, ""sticky_previous_frontier"": 429}"
+Nearest-frontier,304,3.7598684210526314,1.9332496911332024,0.0,0.0,100.0,"{""closest_frontier"": 304}"

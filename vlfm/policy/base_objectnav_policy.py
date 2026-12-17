@@ -159,6 +159,19 @@ class BaseObjectNavPolicy(BasePolicy):
             action_numpy = action_numpy[0]
         print(f"Step: {self._num_steps} | Mode: {mode} | Action: {action_numpy}")
         self._policy_info.update(self._get_policy_info(detections[0]))
+
+        # Evaluation instrumentation: state immediately before this action.
+        # These fields are observational and do not affect action selection.
+        self._policy_info.update(
+            {
+                "policy_step": int(self._num_steps),
+                "navigation_mode": mode,
+                "robot_xy": robot_xy.copy(),
+                "robot_heading_rad": float(
+                    self._observations_cache["robot_heading"]
+                ),
+            }
+        )
         # =======Edited Prt==========================
         self._show_live_rgb()
         # ================================================

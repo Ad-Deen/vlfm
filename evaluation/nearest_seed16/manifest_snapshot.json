@@ -1,0 +1,184 @@
+{
+  "seed": 16,
+  "selected_episodes": [
+    {
+      "order_index": 0,
+      "episode_id": "81",
+      "scene_id": "data/scene_datasets/hm3d/val/00873-bxsVRursffK/bxsVRursffK.basis.glb",
+      "scene_label": "00873-bxsVRursffK",
+      "object_category": "toilet",
+      "start_position": [
+        -7.77493,
+        0.1053,
+        -0.24205
+      ],
+      "start_rotation": [
+        0,
+        0.6315,
+        0,
+        0.77538
+      ],
+      "num_goals": 3,
+      "goal_examples": [
+        {
+          "object_id": 27,
+          "position": [
+            -1.75521,
+            0.4945,
+            -4.7759
+          ]
+        },
+        {
+          "object_id": 219,
+          "position": [
+            -4.56772,
+            0.43444,
+            0.31719
+          ]
+        },
+        {
+          "object_id": 446,
+          "position": [
+            -4.08721,
+            -2.65754,
+            -4.4559
+          ]
+        }
+      ]
+    },
+    {
+      "order_index": 1,
+      "episode_id": "26",
+      "scene_id": "data/scene_datasets/hm3d/val/00877-4ok3usBNeis/4ok3usBNeis.basis.glb",
+      "scene_label": "00877-4ok3usBNeis",
+      "object_category": "bed",
+      "start_position": [
+        1.09364,
+        2.06447,
+        5.29005
+      ],
+      "start_rotation": [
+        0,
+        0.96375,
+        0,
+        -0.26681
+      ],
+      "num_goals": 2,
+      "goal_examples": [
+        {
+          "object_id": 201,
+          "position": [
+            9.03487,
+            -0.16393,
+            1.0757
+          ]
+        },
+        {
+          "object_id": 419,
+          "position": [
+            0.50089,
+            2.40923,
+            0.75756
+          ]
+        }
+      ]
+    },
+    {
+      "order_index": 2,
+      "episode_id": "97",
+      "scene_id": "data/scene_datasets/hm3d/val/00873-bxsVRursffK/bxsVRursffK.basis.glb",
+      "scene_label": "00873-bxsVRursffK",
+      "object_category": "bed",
+      "start_position": [
+        -3.14878,
+        -1.90096,
+        -5.16416
+      ],
+      "start_rotation": [
+        0,
+        0.11542,
+        0,
+        0.99332
+      ],
+      "num_goals": 3,
+      "goal_examples": [
+        {
+          "object_id": 91,
+          "position": [
+            -1.01817,
+            0.75205,
+            -0.44268
+          ]
+        },
+        {
+          "object_id": 173,
+          "position": [
+            -9.11906,
+            0.62901,
+            -5.61003
+          ]
+        },
+        {
+          "object_id": 265,
+          "position": [
+            -8.88417,
+            0.68483,
+            -0.37364
+          ]
+        }
+      ]
+    },
+    {
+      "order_index": 3,
+      "episode_id": "81",
+      "scene_id": "data/scene_datasets/hm3d/val/00877-4ok3usBNeis/4ok3usBNeis.basis.glb",
+      "scene_label": "00877-4ok3usBNeis",
+      "object_category": "chair",
+      "start_position": [
+        6.21881,
+        -0.53553,
+        3.32197
+      ],
+      "start_rotation": [
+        0,
+        0.98283,
+        0,
+        -0.18453
+      ],
+      "num_goals": 8,
+      "goal_examples": [
+        {
+          "object_id": 8,
+          "position": [
+            2.47898,
+            -0.08587,
+            -0.273
+          ]
+        },
+        {
+          "object_id": 292,
+          "position": [
+            8.65255,
+            2.55815,
+            2.5318
+          ]
+        },
+        {
+          "object_id": 301,
+          "position": [
+            6.39985,
+            2.54528,
+            4.89577
+          ]
+        }
+      ]
+    }
+  ],
+  "run_metadata": {
+    "policy": "HabitatITMPolicyV2",
+    "evaluation_type": "nearest_frontier_baseline",
+    "frontier_selection_method": "minimum_euclidean_distance",
+    "language_value_map_used_for_selection": false,
+    "environment_count": 1
+  }
+}

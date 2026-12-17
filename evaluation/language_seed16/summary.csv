@@ -1,0 +1,5 @@
+distance_to_goal,distance_to_goal_reward,episode_id,failure_cause,policy_step,policy_steps,reward,robot_heading_rad,scene_id,seed,soft_spl,spl,stop_called,success,target_category,target_detected,traveled_stairs,yaw
+0.04863978922367096,-0.0,81,did_not_fail,49.0,50,6.113803386688232,2.094395160675049,data/scene_datasets/hm3d/val/00873-bxsVRursffK/bxsVRursffK.basis.glb,16,0.7406278373463547,0.7504602404782659,1.0,1.0,toilet,1.0,0.0,120.00000333930423
+0.05393209308385849,-0.0,26,did_not_fail,35.0,36,5.6525092124938965,-3.1415927410125732,data/scene_datasets/hm3d/val/00877-4ok3usBNeis/4ok3usBNeis.basis.glb,16,0.8502681802823523,0.8646500563984506,1.0,1.0,bed,1.0,0.0,-180.00000500895632
+12.580170631408691,-0.0,97,never_saw_target_traveled_stairs_likely_infeasible,81.0,82,-6.543781280517578,0.5235984921455383,data/scene_datasets/hm3d/val/00873-bxsVRursffK/bxsVRursffK.basis.glb,16,0.0,0.0,0.0,0.0,bed,0.0,1.0,29.99998375935313
+0.03282667323946953,-0.0,81,did_not_fail,391.0,392,7.788064479827881,2.6179943084716797,data/scene_datasets/hm3d/val/00877-4ok3usBNeis/4ok3usBNeis.basis.glb,16,0.10727497991414243,0.10789495203656409,1.0,1.0,chair,1.0,0.0,150.00002466469778

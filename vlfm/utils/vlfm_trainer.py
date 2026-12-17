@@ -148,6 +148,42 @@ class VLFMTrainer(PPOTrainer):
 
         fixed_episode_index = 1
 
+        # Optional, independent evaluation logger.
+        eval_logger = None
+        eval_log_dir = os.environ.get("VLFM_EVAL_LOG_DIR")
+
+        if eval_log_dir:
+            from vlfm.utils.evaluation_logger import (
+                FixedEpisodeEvaluationLogger,
+            )
+
+            eval_logger = FixedEpisodeEvaluationLogger(
+                output_dir=eval_log_dir,
+                seed=target_seed,
+                manifest_records=fixed_episodes,
+                ###############################################################
+                run_metadata={
+                    "policy": "HabitatITMPolicyV2",
+                    "evaluation_type": (
+                        "nearest_frontier_baseline"
+                        if os.environ.get("VLFM_FRONTIER_SELECTION", "language") == "closest"
+                        else "language_guided"
+                    ),
+                    "frontier_selection_method": (
+                        "minimum_euclidean_distance"
+                        if os.environ.get("VLFM_FRONTIER_SELECTION", "language") == "closest"
+                        else "language_value_map"
+                    ),
+                    "language_value_map_used_for_selection": (
+                        os.environ.get("VLFM_FRONTIER_SELECTION", "language") != "closest"
+                    ),
+                    "environment_count": 1,
+                },
+                ##################################################################
+            )
+            print(f"[EVAL LOGGER] Output directory: {eval_log_dir}")
+        else:
+            print("[EVAL LOGGER] Disabled; VLFM_EVAL_LOG_DIR is not set.")
 
         def reset_worker_to_record(record):
 
@@ -326,6 +362,30 @@ class VLFMTrainer(PPOTrainer):
             policy_infos = self._agent.actor_critic.get_extra(action_data, infos, dones)
             for i in range(len(policy_infos)):
                 infos[i].update(policy_infos[i])
+
+            # Record the policy information associated with the action
+            # that was just executed. This is observational only.
+            if eval_logger is not None:
+                action_policy_info = action_data.policy_info or []
+
+                for i in range(len(policy_infos)):
+                    policy_record = {}
+
+                    if (
+                        i < len(action_policy_info)
+                        and isinstance(action_policy_info[i], dict)
+                    ):
+                        policy_record.update(action_policy_info[i])
+
+                    if isinstance(policy_infos[i], dict):
+                        policy_record.update(policy_infos[i])
+
+                    eval_logger.record_step(
+                        current_episodes_info[i],
+                        policy_record,
+                        step_data[i],
+                    )
+
             batch = batch_obs(  # type: ignore
                 observations,
                 device=self.device,
@@ -406,6 +466,15 @@ class VLFMTrainer(PPOTrainer):
                         )
                     except Exception:
                         failure_cause = "Unknown"
+
+                    # Save this episode before the fixed-episode worker reset.
+                    if eval_logger is not None:
+                        eval_logger.finish_episode(
+                            current_episodes_info[i],
+                            episode_stats,
+                            infos[i],
+                            failure_cause,
+                        )
 
                     if len(self.config.habitat_baselines.eval.video_option) > 0:
                         rgb_frames[i] = hab_vis.flush_frames(failure_cause)
@@ -490,6 +559,10 @@ class VLFMTrainer(PPOTrainer):
             )
 
         pbar.close()
+
+        if eval_logger is not None:
+            eval_logger.close()
+            print("[EVAL LOGGER] Evaluation records saved.")
 
         if "ZSOS_DONE_PATH" in os.environ:
             # Create an empty file at ZSOS_DONE_PATH to signal that the

@@ -1,6 +1,7 @@
 # Copyright (c) 2023 Boston Dynamics AI Institute LLC. All rights reserved.
 
 import os
+import sys
 
 # The following imports require habitat to be installed, and despite not being used by
 # this script itself, will register several classes and make them discoverable by Hydra.
@@ -56,4 +57,21 @@ def main(cfg: DictConfig) -> None:
 
 
 if __name__ == "__main__":
+    # Select frontier policy before Hydra starts.
+    closest_mode = "--closest" in sys.argv
+
+    # Remove our custom argument so Hydra does not interpret it as an override.
+    while "--closest" in sys.argv:
+        sys.argv.remove("--closest")
+
+    # Default is the original VLFM language-guided pipeline.
+    os.environ["VLFM_FRONTIER_SELECTION"] = (
+        "closest" if closest_mode else "language"
+    )
+
+    print(
+        f"[VLFM] Frontier selection mode: "
+        f"{os.environ['VLFM_FRONTIER_SELECTION']}"
+    )
+    
     main()

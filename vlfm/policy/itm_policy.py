@@ -66,9 +66,18 @@ class BaseITMPolicy(BaseObjectNavPolicy):
         if np.array_equal(frontiers, np.zeros((1, 2))) or len(frontiers) == 0:
             print("No frontiers found during exploration, stopping.")
             return self._stop_action
+
+        ###############################################################
         best_frontier, best_value = self._get_best_frontier(observations, frontiers)
-        os.environ["DEBUG_INFO"] = f"Best value: {best_value*100:.2f}%"
-        print(f"Best value: {best_value*100:.2f}%")
+
+        if os.environ.get("VLFM_FRONTIER_SELECTION", "language") == "closest":
+            os.environ["DEBUG_INFO"] = f"Closest frontier: {best_value:.2f}m"
+            print(f"Closest frontier: {best_value:.2f}m")
+        else:
+            os.environ["DEBUG_INFO"] = f"Best value: {best_value*100:.2f}%"
+            print(f"Best value: {best_value*100:.2f}%")
+        ##################################################################
+
         pointnav_action = self._pointnav(best_frontier, stop=False)
 
         return pointnav_action
@@ -88,11 +97,76 @@ class BaseITMPolicy(BaseObjectNavPolicy):
         Returns:
             Tuple[np.ndarray, float]: The best frontier and its value.
         """
+        # -------------------------------------------------
+        # Nearest-frontier baseline
+        # -------------------------------------------------
+        if os.environ.get("VLFM_FRONTIER_SELECTION", "language") == "closest":
+
+            robot_xy = np.asarray(
+                self._observations_cache["robot_xy"],
+                dtype=np.float32,
+            )
+
+            candidates = np.asarray(
+                frontiers,
+                dtype=np.float32,
+            ).reshape(-1, 2)
+
+            distances = np.linalg.norm(
+                candidates - robot_xy[None, :],
+                axis=1,
+            )
+
+            order = np.argsort(distances, kind="stable")
+
+            ranked_frontiers = candidates[order]
+            ranked_distances = distances[order]
+
+            best_frontier = ranked_frontiers[0].copy()
+            best_distance = float(ranked_distances[0])
+
+            self._last_frontier = best_frontier.copy()
+
+            self._policy_info["frontier_decision"] = {
+                "ranking_method": "euclidean_distance",
+                "distance_metric": "episode_local_xy",
+                "target_object": str(self._target_object),
+                "robot_xy": robot_xy.tolist(),
+
+                "ranked_candidates": [
+                    {
+                        "rank": int(rank + 1),
+                        "xy": point.tolist(),
+                        "distance_m": float(distance),
+                    }
+                    for rank, (point, distance) in enumerate(
+                        zip(ranked_frontiers, ranked_distances)
+                    )
+                ],
+
+                "selected_rank": 1,
+                "selected_frontier_xy": best_frontier.tolist(),
+                "selected_distance_m": best_distance,
+                "selection_reason": "closest_frontier",
+                "language_score_used_for_selection": False,
+            }
+
+            return best_frontier, best_distance
+
+        # Original language-guided VLFM selection follows below.
+
         # The points and values will be sorted in descending order
         sorted_pts, sorted_values = self._sort_frontiers_by_value(observations, frontiers)
         robot_xy = self._observations_cache["robot_xy"]
         best_frontier_idx = None
         top_two_values = tuple(sorted_values[:2])
+
+        # Evaluation instrumentation. These variables only describe
+        # the existing selection process; they do not influence it.
+        selection_reason = None
+        fallback_source_index = None
+        previous_frontier = np.asarray(self._last_frontier).copy()
+        previous_value = float(self._last_value)
 
         os.environ["DEBUG_INFO"] = ""
         # If there is a last point pursued, then we consider sticking to pursuing it
@@ -122,6 +196,7 @@ class BaseITMPolicy(BaseObjectNavPolicy):
                     print("Sticking to last point.")
                     os.environ["DEBUG_INFO"] += "Sticking to last point. "
                     best_frontier_idx = curr_index
+                    selection_reason = "sticky_previous_frontier"
 
         # If there is no last point pursued, then just take the best point, given that
         # it is not cyclic.
@@ -132,33 +207,85 @@ class BaseITMPolicy(BaseObjectNavPolicy):
                     print("Suppressed cyclic frontier.")
                     continue
                 best_frontier_idx = idx
+                selection_reason = (
+                    "highest_ranked_noncyclic"
+                    if idx == 0
+                    else "first_noncyclic_in_rank_order"
+                )
                 break
 
         if best_frontier_idx is None:
             print("All frontiers are cyclic. Just choosing the closest one.")
             os.environ["DEBUG_INFO"] += "All frontiers are cyclic. "
-            best_frontier_idx = max(
+            fallback_source_index = max(
                 range(len(frontiers)),
                 key=lambda i: np.linalg.norm(frontiers[i] - robot_xy),
             )
+            best_frontier_idx = fallback_source_index
+            selection_reason = "all_cyclic_fallback"
 
         best_frontier = sorted_pts[best_frontier_idx]
         best_value = sorted_values[best_frontier_idx]
         self._acyclic_enforcer.add_state_action(robot_xy, best_frontier, top_two_values)
         self._last_value = best_value
         self._last_frontier = best_frontier
+
+        # Preserve the complete ranking and the actual selected candidate.
+        # Scores are recorded unchanged, without percentage conversion.
+        self._policy_info["frontier_decision"] = {
+            "ranking_method": (
+                "ValueMap median of positive pixels within 0.5m radius"
+            ),
+            "text_prompt_template": self._text_prompt,
+            "target_object": str(self._target_object),
+            "robot_xy": np.asarray(robot_xy).tolist(),
+            "ranked_candidates": [
+                {
+                    "rank": int(rank + 1),
+                    "xy": np.asarray(point).tolist(),
+                    "ranking_score": float(score),
+                }
+                for rank, (point, score) in enumerate(
+                    zip(sorted_pts, sorted_values)
+                )
+            ],
+            "selected_rank": int(best_frontier_idx + 1),
+            "selected_frontier_xy": np.asarray(best_frontier).tolist(),
+            "selected_score": float(best_value),
+            "selection_reason": selection_reason or "unknown",
+            "previous_frontier_xy": previous_frontier.tolist(),
+            "previous_score": (
+                previous_value if np.isfinite(previous_value) else None
+            ),
+            "fallback_source_index": (
+                int(fallback_source_index)
+                if fallback_source_index is not None
+                else None
+            ),
+            "fallback_source_frontier_xy": (
+                np.asarray(frontiers[fallback_source_index]).tolist()
+                if fallback_source_index is not None
+                else None
+            ),
+        }
+
         os.environ["DEBUG_INFO"] += f" Best value: {best_value*100:.2f}%"
 
         return best_frontier, best_value
 
     def _get_policy_info(self, detections: ObjectDetections) -> Dict[str, Any]:
         policy_info = super()._get_policy_info(detections)
-
+        #################################################
         if not self._visualize:
             return policy_info
 
-        markers = []
+        # Nearest-frontier mode does not use the language ValueMap.
+        # Avoid visualizing an unused ValueMap.
+        if os.environ.get("VLFM_FRONTIER_SELECTION", "language") == "closest":
+            return policy_info
 
+        markers = []
+############################################
         # Draw frontiers on to the cost map
         frontiers = self._observations_cache["frontier_sensor"]
         for frontier in frontiers:
@@ -258,9 +385,20 @@ class ITMPolicyV2(BaseITMPolicy):
         masks: Tensor,
         deterministic: bool = False,
     ) -> Any:
+        #########################################################
         self._pre_step(observations, masks)
-        self._update_value_map()
-        return super().act(observations, rnn_hidden_states, prev_actions, masks, deterministic)
+
+        if os.environ.get("VLFM_FRONTIER_SELECTION", "language") != "closest":
+            self._update_value_map()
+
+        return super().act(
+            observations,
+            rnn_hidden_states,
+            prev_actions,
+            masks,
+            deterministic,
+        )
+    ############################################################
 
     def _sort_frontiers_by_value(
         self, observations: "TensorDict", frontiers: np.ndarray

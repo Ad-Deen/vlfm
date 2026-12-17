@@ -1,0 +1,9 @@
+run,scene_id,episode_id,trajectory_rows,valid_xy_points,logged_xy_path_length,mean_interstep_displacement,max_interstep_displacement,action_rows,navigation_mode_counts,explore_steps,navigate_steps,initialize_steps
+Language-guided,data/scene_datasets/hm3d/val/00873-bxsVRursffK/bxsVRursffK.basis.glb,81,50,50,4.941832492020107,0.10085372432694097,0.250000187283578,50,"{""explore"": 23, ""initialize"": 12, ""navigate"": 15}",23,15,12
+Nearest-frontier,data/scene_datasets/hm3d/val/00873-bxsVRursffK/bxsVRursffK.basis.glb,81,65,65,4.926092539507883,0.07697019592981068,0.2500002384185791,65,"{""explore"": 26, ""initialize"": 12, ""navigate"": 27}",26,27,12
+Language-guided,data/scene_datasets/hm3d/val/00873-bxsVRursffK/bxsVRursffK.basis.glb,97,82,82,10.304959249418411,0.12722171912862237,0.25000027562068267,82,"{""explore"": 70, ""initialize"": 12}",70,0,12
+Nearest-frontier,data/scene_datasets/hm3d/val/00873-bxsVRursffK/bxsVRursffK.basis.glb,97,118,118,14.727291699652927,0.1258742880312216,0.2500002384185791,118,"{""explore"": 106, ""initialize"": 12}",106,0,12
+Language-guided,data/scene_datasets/hm3d/val/00877-4ok3usBNeis/4ok3usBNeis.basis.glb,26,36,36,3.749999403189837,0.1071428400911382,0.25000011920940324,36,"{""explore"": 16, ""initialize"": 12, ""navigate"": 8}",16,8,12
+Nearest-frontier,data/scene_datasets/hm3d/val/00877-4ok3usBNeis/4ok3usBNeis.basis.glb,26,34,34,3.749999403189837,0.11363634555120718,0.25000011920940324,34,"{""explore"": 14, ""initialize"": 12, ""navigate"": 8}",14,8,12
+Language-guided,data/scene_datasets/hm3d/val/00877-4ok3usBNeis/4ok3usBNeis.basis.glb,81,392,392,52.94862281091633,0.13541847266219012,0.25000023841875674,392,"{""explore"": 370, ""initialize"": 12, ""navigate"": 10}",370,10,12
+Nearest-frontier,data/scene_datasets/hm3d/val/00877-4ok3usBNeis/4ok3usBNeis.basis.glb,81,185,185,18.00314803069017,0.09784319581896832,0.2500002384185791,185,"{""explore"": 159, ""initialize"": 12, ""navigate"": 14}",159,14,12

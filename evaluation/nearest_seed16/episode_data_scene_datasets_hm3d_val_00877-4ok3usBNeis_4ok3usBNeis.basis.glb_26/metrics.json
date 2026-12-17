@@ -1,0 +1,15 @@
+{
+  "reward": 5.6545090675354,
+  "distance_to_goal": 0.05393209308385849,
+  "success": 1.0,
+  "spl": 0.8646500563984506,
+  "soft_spl": 0.8502681802823523,
+  "distance_to_goal_reward": -0.0,
+  "traveled_stairs": 0.0,
+  "yaw": -180.00000500895632,
+  "target_detected": 1.0,
+  "stop_called": 1.0,
+  "policy_step": 33.0,
+  "robot_heading_rad": -3.1415927410125732,
+  "failure_cause": "did_not_fail"
+}
